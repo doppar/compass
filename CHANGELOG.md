@@ -1,5 +1,13 @@
 # Release Notes
 
+## v4.0.2 - 2026-12-23
+
+### What's Changed
+
+* fix: wait for the search engine to finish when flushing an index by [@techmahedy](https://github.com/techmahedy) in https://github.com/doppar/compass/pull/3
+
+**Full Changelog**: https://github.com/doppar/compass/compare/v4.0.1...v4.0.2
+
 ## v4.0.1 - 2026-12-23
 
 ### What's Changed
