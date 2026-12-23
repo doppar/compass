@@ -6,6 +6,7 @@ use Doppar\Compass\Contracts\SearchDriver;
 use Doppar\Compass\Drivers\Database\TextEngine;
 use Doppar\Compass\Drivers\Tnt\WordTokenizer;
 use Doppar\Compass\Exceptions\CompassException;
+use Doppar\Compass\Exceptions\DriverException;
 use Doppar\Compass\Indexing\SearchIndex;
 use Doppar\Compass\Search\SearchRequest;
 use Doppar\Compass\Search\SearchResult;
@@ -66,8 +67,9 @@ class TntDriver implements SearchDriver
     public function update(SearchIndex $index, array $documents): void
     {
         $this->write($index, function (SqliteEngine $engine) use ($index, $documents): void {
+            $this->remove($engine, array_map('strval', array_keys($documents)));
+
             foreach ($documents as $key => $document) {
-                $engine->delete((string) $key);
                 $engine->insert(['id' => (string) $key] + $this->weigh($index, $document));
             }
         });
@@ -82,11 +84,43 @@ class TntDriver implements SearchDriver
      */
     public function delete(SearchIndex $index, array $keys): void
     {
-        $this->write($index, function (SqliteEngine $engine) use ($keys): void {
-            foreach ($keys as $key) {
-                $engine->delete($key);
+        $this->write($index, fn(SqliteEngine $engine) => $this->remove($engine, $keys));
+    }
+
+    /**
+     * Remove records together. TNTSearch itself reads its whole word list for each one.
+     *
+     * @param SqliteEngine $engine
+     * @param list<string> $keys
+     * @return void
+     */
+    protected function remove(SqliteEngine $engine, array $keys): void
+    {
+        foreach (array_chunk($keys, 500) as $chunk) {
+            $marks = implode(', ', array_fill(0, count($chunk), '?'));
+            $run = function (string $sql) use ($engine, $chunk): \PDOStatement {
+                $statement = $engine->index->prepare($sql);
+                $statement->execute($chunk);
+
+                return $statement;
+            };
+
+            $found = (int) $run("SELECT COUNT(DISTINCT doc_id) FROM doclist WHERE doc_id IN ({$marks})")->fetchColumn();
+
+            if ($found === 0) {
+                continue;
             }
-        });
+
+            $run("UPDATE wordlist SET num_docs = num_docs - gone.docs, num_hits = num_hits - gone.hits
+                  FROM (SELECT term_id, COUNT(*) AS docs, SUM(hit_count) AS hits
+                        FROM doclist WHERE doc_id IN ({$marks}) GROUP BY term_id) AS gone
+                  WHERE wordlist.id = gone.term_id");
+            $run("DELETE FROM wordlist WHERE num_hits <= 0
+                  AND id IN (SELECT term_id FROM doclist WHERE doc_id IN ({$marks}))");
+            $run("DELETE FROM doclist WHERE doc_id IN ({$marks})");
+
+            $engine->updateInfoTable('total_documents', max(0, (int) $engine->totalDocumentsInCollection() - $found));
+        }
     }
 
     /**
@@ -287,7 +321,11 @@ class TntDriver implements SearchDriver
 
         // A write lock from the start, because upgrading a read lock fails at
         // once when another process is writing, whatever the busy timeout is.
-        $engine->index->exec('BEGIN IMMEDIATE');
+        try {
+            $engine->index->exec('BEGIN IMMEDIATE');
+        } catch (\PDOException $busy) {
+            throw new DriverException("The TNTSearch index is busy: {$busy->getMessage()}", 503, $busy);
+        }
 
         try {
             $callback($engine);
@@ -295,7 +333,7 @@ class TntDriver implements SearchDriver
         } catch (\Throwable $failure) {
             $engine->index->exec('ROLLBACK');
 
-            throw $failure;
+            throw new DriverException("Could not write the TNTSearch index: {$failure->getMessage()}", 500, $failure);
         }
     }
 
@@ -328,7 +366,7 @@ class TntDriver implements SearchDriver
     {
         $tnt = $this->tnt();
         $tnt->selectIndex(basename($this->path($index)));
-        $this->engine($tnt)->index->exec('PRAGMA busy_timeout = 5000');
+        $this->engine($tnt)->index->exec('PRAGMA busy_timeout = 5000; PRAGMA cache_size = -65536');
 
         return $tnt;
     }

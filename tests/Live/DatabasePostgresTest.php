@@ -41,7 +41,12 @@ class DatabasePostgresTest extends TestCase
         $sql = (new \ReflectionMethod($grammar, 'compileFullTextIndex'))->invoke($grammar, 'articles', 'mine', ['title', 'body']);
         $this->pdo->exec($sql);
 
-        $this->assertStringContainsString('Bitmap Index Scan on mine', $this->explain());
+        $this->assertStringContainsString("Bitmap Index Scan on {$this->indexUsedAfterAMigration()}", $this->explain());
+    }
+
+    protected function indexUsedAfterAMigration(): string
+    {
+        return 'mine';
     }
 
     public function testSearchesUseThePreparedIndex(): void
@@ -49,7 +54,101 @@ class DatabasePostgresTest extends TestCase
         $this->compass->prepare(Article::class);
         $this->compass->prepare(Article::class);
 
-        $this->assertStringContainsString('Bitmap Index Scan on compass_articles_', $this->explain());
+        $this->assertStringContainsString('Bitmap Index Scan on compass_text_articles_', $this->explain());
+    }
+
+    public function testThePreparedTextFollowsEveryChange(): void
+    {
+        $article = Article::create(['title' => 'Zebra', 'body' => 'x', 'views' => 1]);
+        $this->compass->prepare(Article::class);
+
+        $this->assertSame(1, Article::locate('zebra')->count());
+
+        $this->pdo->exec("INSERT INTO articles (title) VALUES ('Walrus')");
+        $this->pdo->exec("UPDATE articles SET title = 'Quokka', id = 900 WHERE id = {$article->id}");
+        $this->assertSame([0, ['900'], 1], [
+            Article::locate('zebra')->count(),
+            Article::locate('quokka')->keys(),
+            Article::locate('walrus')->count(),
+        ]);
+
+        $this->pdo->exec('DELETE FROM articles WHERE id = 900');
+        $this->assertSame(1, $this->storedRows());
+
+        $this->pdo->exec('TRUNCATE articles');
+        $this->assertSame(0, $this->storedRows());
+
+        $this->pdo->exec('ALTER TABLE articles DROP COLUMN body');
+        $this->pdo->exec("INSERT INTO articles (title) VALUES ('Still writable')");
+        $this->assertSame(1, $this->storedRows());
+    }
+
+    public function testPreparingAgainRemovesOlderDefinitions(): void
+    {
+        $this->compass->prepare(Article::class);
+        $first = $this->textTables();
+
+        $this->compass->extend('database', fn() => new \Doppar\Compass\Drivers\DatabaseDriver(['language' => 'simple']));
+        Article::create(['title' => 'Running']);
+        $this->assertSame(1, Article::locate('running')->count());
+
+        $this->compass->prepare(Article::class);
+
+        $this->assertCount(1, $this->textTables());
+        $this->assertNotSame($first, $this->textTables());
+        $this->assertSame([1, 0], [Article::locate('running')->count(), Article::locate('ran running')->count()]);
+    }
+
+    public function testTheTextIsPreparedInsideATransaction(): void
+    {
+        Article::create(['title' => 'Doppar']);
+        $this->pdo->beginTransaction();
+        $this->compass->prepare(Article::class);
+        $this->pdo->commit();
+
+        $this->assertCount(1, $this->textTables());
+        $this->assertSame(1, Article::locate('doppar')->count());
+    }
+
+    public function testAnotherDatabaseUserCanWriteAndSearch(): void
+    {
+        $this->pdo->exec("DO $$ BEGIN CREATE ROLE compass_app; EXCEPTION WHEN duplicate_object THEN NULL; END $$");
+        $this->pdo->exec('GRANT SELECT, INSERT, UPDATE, DELETE ON articles TO compass_app');
+        $this->pdo->exec('GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO compass_app');
+        $this->compass->prepare(Article::class);
+
+        try {
+            $this->pdo->exec('SET ROLE compass_app');
+            $article = Article::create(['title' => 'Zebra']);
+            $article->update(['title' => 'Quokka']);
+
+            $this->assertSame([0, 1], [Article::locate('zebra')->count(), Article::locate('quokka')->count()]);
+        } finally {
+            $this->pdo->exec('RESET ROLE');
+        }
+    }
+
+    protected function createTables(): void
+    {
+        foreach ($this->textTables() as $table) {
+            $this->pdo->exec("DROP TABLE {$table}");
+        }
+
+        parent::createTables();
+    }
+
+    private function storedRows(): int
+    {
+        return (int) $this->pdo->query('SELECT count(*) FROM ' . $this->textTables()[0])->fetchColumn();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function textTables(): array
+    {
+        return $this->pdo->query("SELECT tablename FROM pg_tables WHERE tablename LIKE 'compass_text_%'")
+            ->fetchAll(\PDO::FETCH_COLUMN);
     }
 
     private function explain(): string

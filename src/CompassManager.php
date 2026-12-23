@@ -12,6 +12,7 @@ use Doppar\Compass\Drivers\NullDriver;
 use Doppar\Compass\Drivers\TntDriver;
 use Doppar\Compass\Drivers\TypesenseDriver;
 use Doppar\Compass\Exceptions\CompassException;
+use Doppar\Compass\Exceptions\DriverException;
 use Doppar\Compass\Indexing\SearchIndex;
 use Doppar\Compass\Indexing\Synchronizer;
 use Doppar\Compass\Jobs\SyncRecords;
@@ -205,7 +206,12 @@ class CompassManager
 
         $keys = array_filter($keys, static fn(mixed $key): bool => $key !== null);
 
-        $this->emit($model, array_values(array_unique(array_map('strval', $keys))));
+        try {
+            $this->emit($model, array_values(array_unique(array_map('strval', $keys))));
+        } catch (DriverException $failure) {
+            // The record is already saved, so the request must not fail with it.
+            $this->report($model, $keys, $failure);
+        }
     }
 
     /**
@@ -236,14 +242,44 @@ class CompassManager
             throw new CompassException('Queued indexing needs the doppar/queue package.');
         }
 
-        $job = new SyncRecords($change->model, $change->connection, $change->keys);
-        $job->onQueue((string) config('compass.queue.name', 'default'));
+        foreach (array_chunk($change->keys, Synchronizer::CHUNK) as $keys) {
+            $job = new SyncRecords($change->model, $change->connection, $keys);
+            $job->onQueue((string) config('compass.queue.name', 'default'));
 
-        if ($connection = config('compass.queue.connection')) {
-            $job->onConnection((string) $connection);
+            if ($connection = config('compass.queue.connection')) {
+                $job->onConnection((string) $connection);
+            }
+
+            try {
+                $job->forceQueue();
+            } catch (\Throwable $failure) {
+                throw new DriverException("Could not queue the index update: {$failure->getMessage()}", 0, $failure);
+            }
         }
+    }
 
-        $job->forceQueue();
+    /**
+     * Log an index update that failed after its record was saved.
+     *
+     * @param Model $model
+     * @param array<int|string> $keys
+     * @param DriverException $failure
+     * @return void
+     */
+    protected function report(Model $model, array $keys, DriverException $failure): void
+    {
+        $message = sprintf(
+            'Compass could not update the search index for [%s] %s: %s',
+            $model::class,
+            implode(', ', array_unique($keys)),
+            $failure->getMessage(),
+        );
+
+        try {
+            app('log')->error($message, ['exception' => $failure]);
+        } catch (\Throwable) {
+            error_log($message);
+        }
     }
 
     /**

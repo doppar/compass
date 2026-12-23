@@ -50,6 +50,25 @@ trait SearchContract
         $this->assertSame(3, Article::locate('framew')->count());
     }
 
+    public function testNoMatchIsLeftOutOfALargeResult(): void
+    {
+        $this->compass->withoutSyncing(function (): void {
+            for ($number = 0; $number < 1100; $number++) {
+                $letters = chr(97 + $number % 26) . chr(97 + intdiv($number, 26) % 26);
+                Article::create(['title' => "zeb{$letters}x", 'views' => $number]);
+            }
+        });
+        $this->compass->import(Article::class);
+        $this->ready();
+
+        $this->assertSame(1100, Article::locate('zeb')->count());
+        $this->assertSame(1100, Article::locate('')->count());
+
+        $this->visitPage(11);
+        $page = Article::locate('')->orderBy('views')->paginate(100);
+        $this->assertSame([1100, 11, 1000], [$page['total'], $page['last_page'], $page['data'][0]->views]);
+    }
+
     public function testFilters(): void
     {
         $this->seed();

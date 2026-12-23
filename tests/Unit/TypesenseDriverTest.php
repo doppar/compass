@@ -90,6 +90,16 @@ class TypesenseDriverTest extends TestCase
         $this->assertCount(3, $http->sent);
     }
 
+    public function testRecordsAreDeletedInGroups(): void
+    {
+        $http = new FakeTransport(fn() => ['num_deleted' => 100]);
+
+        $this->driver($http)->delete(SearchIndex::for(Article::class), array_map('strval', range(1, 150)));
+
+        $this->assertCount(2, $http->sent);
+        $this->assertStringEndsWith('?filter_by=' . rawurlencode('id:=[`101`,`102`,') , substr($http->calls()[1], 0, strpos($http->calls()[1], '%60103')));
+    }
+
     public function testARejectedDocumentFails(): void
     {
         $http = new FakeTransport(fn($method) => $method === 'GET' ? [] : new HttpResponse(200, "{\"success\":true}\n{\"success\":false,\"error\":\"bad type\"}"));

@@ -39,6 +39,7 @@ class MeilisearchDriver extends HttpDriver
             'filterableAttributes' => array_column($index->filterable(), 'name'),
             'sortableAttributes' => array_column($index->sortable(), 'name'),
             'rankingRules' => ['sort', 'words', 'typo', 'proximity', 'attribute', 'exactness'],
+            'pagination' => ['maxTotalHits' => 10_000_000],
         ], (array) ($this->config['settings'] ?? [])));
 
         $this->known[$index->name] = true;
@@ -55,13 +56,15 @@ class MeilisearchDriver extends HttpDriver
     {
         $this->ensure($index);
 
-        $rows = [];
+        foreach ($this->batches($documents) as $batch) {
+            $rows = [];
 
-        foreach ($documents as $key => $document) {
-            $rows[] = [self::KEY => (string) $key] + $document;
+            foreach ($batch as $key => $document) {
+                $rows[] = [self::KEY => (string) $key] + $document;
+            }
+
+            $this->enqueue($index, 'POST', $this->path($index) . '/documents?primaryKey=' . self::KEY, $rows);
         }
-
-        $this->enqueue($index, 'POST', $this->path($index) . '/documents?primaryKey=' . self::KEY, $rows);
     }
 
     /**

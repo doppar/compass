@@ -3,12 +3,15 @@
 namespace Doppar\Compass\Tests\Feature;
 
 use Doppar\Compass\Drivers\MemoryDriver;
+use Doppar\Compass\Exceptions\DriverException;
 use Doppar\Compass\Indexing\SearchIndex;
+use Doppar\Compass\Indexing\Synchronizer;
 use Doppar\Compass\Tests\Support\Models\Article;
 use Doppar\Compass\Tests\Support\Models\Note;
 use Doppar\Compass\Tests\TestCase;
 use Phaseolies\Config\Config;
 use Phaseolies\Database\Database;
+use Phaseolies\DI\Container;
 
 class SyncTest extends TestCase
 {
@@ -29,11 +32,107 @@ class SyncTest extends TestCase
             }
         };
 
-        $this->compass->extend('spy', fn() => $driver);
-        Config::set('compass.driver', 'spy');
+        $this->useDriver($driver);
         $this->compass->flush(Article::class);
 
         $this->assertSame(['flush', 'settle'], $driver->calls);
+    }
+
+    public function testASaveSurvivesASearchEngineThatIsDown(): void
+    {
+        $log = new class {
+            /** @var list<string> */
+            public array $errors = [];
+
+            public function error(string $message): void
+            {
+                $this->errors[] = $message;
+            }
+        };
+        Container::getInstance()->singleton('log', fn() => $log);
+        $this->useDriver(new class extends MemoryDriver {
+            public function update(SearchIndex $index, array $documents): void
+            {
+                throw new DriverException('No response');
+            }
+        });
+
+        $article = Article::create(['title' => 'Kept']);
+
+        $this->assertSame('Kept', Article::find($article->id)->title);
+        $this->assertCount(1, $log->errors);
+        $this->assertStringContainsString("[" . Article::class . "] {$article->id}: No response", $log->errors[0]);
+
+        $this->expectException(DriverException::class);
+        $this->compass->sync($article);
+    }
+
+    public function testAnOlderVersionNeverReplacesANewerOne(): void
+    {
+        $article = Article::create(['title' => 'First']);
+        $driver = new class($this->pdo) extends MemoryDriver {
+            private bool $interrupted = false;
+
+            public function __construct(private \PDO $pdo) {}
+
+            public function update(SearchIndex $index, array $documents): void
+            {
+                if (!$this->interrupted) {
+                    $this->interrupted = true;
+                    $this->pdo->exec("UPDATE articles SET title = 'Second'");
+                }
+
+                parent::update($index, $documents);
+            }
+        };
+        $this->useDriver($driver);
+
+        $this->compass->sync($article);
+        $this->assertSame('Second', $driver->documents('articles')[$article->id]['title']);
+
+        $this->useDriver($driver = new $driver($this->pdo));
+        $this->pdo->exec("UPDATE articles SET title = 'First'");
+        $this->compass->import(Article::class);
+        $this->assertSame('Second', $driver->documents('articles')[$article->id]['title']);
+    }
+
+    public function testAnImportWaitsForAnEngineThatIsBusy(): void
+    {
+        $this->compass->withoutSyncing(fn() => Article::create(['title' => 'Doppar']));
+        $driver = new class extends MemoryDriver {
+            public int $tries = 0;
+
+            public int $status = 503;
+
+            public function update(SearchIndex $index, array $documents): void
+            {
+                if (++$this->tries < 3) {
+                    throw new DriverException('Busy', $this->status);
+                }
+
+                parent::update($index, $documents);
+            }
+        };
+        $synchronizer = new Synchronizer($driver, [0, 0]);
+
+        $this->assertSame(1, $synchronizer->import(Article::query()));
+        $this->assertSame(3, $driver->tries);
+
+        $driver->tries = 0;
+        $driver->status = 400;
+
+        try {
+            $synchronizer->import(Article::query());
+            $this->fail('A rejected document must not be sent again.');
+        } catch (DriverException) {
+            $this->assertSame(1, $driver->tries);
+        }
+    }
+
+    private function useDriver(MemoryDriver $driver): void
+    {
+        $this->compass->extend('spy', fn() => $driver);
+        Config::set('compass.driver', 'spy');
     }
 
     public function testCreatedRecordsAreIndexedWithTheirDatabaseDefaults(): void

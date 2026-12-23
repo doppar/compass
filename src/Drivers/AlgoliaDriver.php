@@ -71,13 +71,15 @@ class AlgoliaDriver extends HttpDriver
     {
         $this->ensure($index);
 
-        $requests = [];
+        foreach ($this->batches($documents) as $batch) {
+            $requests = [];
 
-        foreach ($documents as $key => $document) {
-            $requests[] = ['action' => 'updateObject', 'body' => ['objectID' => (string) $key] + $document];
+            foreach ($batch as $key => $document) {
+                $requests[] = ['action' => 'updateObject', 'body' => ['objectID' => (string) $key] + $document];
+            }
+
+            $this->enqueue($index, 'POST', $index->name, '/batch', ['requests' => $requests]);
         }
-
-        $this->enqueue($index, 'POST', $index->name, '/batch', ['requests' => $requests]);
     }
 
     /**
