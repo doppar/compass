@@ -106,4 +106,4 @@ jobs:
           done
 
       - name: Execute tests
-        run: vendor/bin/phpunit --display-deprecations --fail-on-deprecation --fail-on-skipped
+        run: vendor/bin/phpunit --display-deprecations --fail-on-deprecation --fail-on-skipped --exclude-group algolia
