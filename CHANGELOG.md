@@ -1,5 +1,13 @@
 # Release Notes
 
+## v4.0.4 - 2026-12-23
+
+### What's Changed
+
+* Register the launcher for package discovery by [@techmahedy](https://github.com/techmahedy) in https://github.com/doppar/compass/pull/5
+
+**Full Changelog**: https://github.com/doppar/compass/compare/v4.0.3...v4.0.4
+
 ## v4.0.3 - 2026-12-23
 
 ### What's Changed
