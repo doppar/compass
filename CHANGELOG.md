@@ -1,5 +1,13 @@
 # Release Notes
 
+## v4.0.3 - 2026-12-23
+
+### What's Changed
+
+* Make indexing and search reliable at scale and during outages by [@techmahedy](https://github.com/techmahedy) in https://github.com/doppar/compass/pull/4
+
+**Full Changelog**: https://github.com/doppar/compass/compare/v4.0.2...v4.0.3
+
 ## v4.0.2 - 2026-12-23
 
 ### What's Changed
