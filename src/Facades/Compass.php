@@ -28,6 +28,6 @@ class Compass extends BaseFacade
      */
     protected static function getFacadeAccessor(): string
     {
-        return 'compass';
+        return CompassManager::class;
     }
 }
