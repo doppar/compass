@@ -66,6 +66,8 @@ trait SearchContract
         $this->assertSame(3, $search()->whereNotIn('status', [])->count());
         $this->assertSame(1, $search()->whereNotIn('status', ['published'])->count());
         $this->assertSame(2, $search()->where('published_at', '>=', '2026-02-01 10:00:00')->count());
+        $this->assertSame(1, $search()->where('published_at', '<', '2026-02-01 10:00:00')->count());
+        $this->assertSame(1, $search()->where('published_at', '2026-02-01 10:00:00')->count());
         $this->assertSame(1, $search()->where('status', 'published')->where('views', '<', 60)->count());
     }
 

@@ -237,10 +237,9 @@ class ElasticsearchDriver extends HttpDriver
         }
 
         return match ($field->type) {
-            FieldType::Integer => ['type' => 'long'],
+            FieldType::Integer, FieldType::DateTime => ['type' => 'long'],
             FieldType::Float => ['type' => 'double'],
             FieldType::Boolean => ['type' => 'boolean'],
-            FieldType::DateTime => ['type' => 'date', 'format' => 'epoch_second'],
             default => $keyword,
         };
     }

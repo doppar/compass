@@ -24,7 +24,7 @@ class ElasticsearchDriverTest extends TestCase
         $this->assertFalse($mapping['dynamic']);
         $this->assertSame(['type' => 'text', 'analyzer' => 'standard'], $mapping['properties']['title']);
         $this->assertSame('keyword', $mapping['properties']['status']['type']);
-        $this->assertSame(['type' => 'date', 'format' => 'epoch_second'], $mapping['properties']['published_at']);
+        $this->assertSame(['type' => 'long'], $mapping['properties']['published_at']);
         $this->assertSame('ApiKey secret', $http->sent[0]['headers']['Authorization']);
     }
 
