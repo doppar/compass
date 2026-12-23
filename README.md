@@ -13,36 +13,9 @@
 
 ## About Doppar Compass
 
-Doppar Compass adds full-text search to your models. Mark the fields to search with `#[Indexed]`, and Compass keeps the search index in step with your data.
+Doppar Compass adds full-text search to your models. You choose which fields of a model can be searched, and Compass keeps the search index up to date as records are created, updated, deleted and restored. Searching returns your own models, best match first, with filters, sorting and pagination.
 
-```php
-#[Indexed('title', weight: 3)]
-#[Indexed('body')]
-#[Indexed('status', searchable: false, filterable: true)]
-class Post extends Model
-{
-    use Searchable;
-}
-
-$posts = Post::locate('fast framework')->where('status', 'published')->paginate(15);
-```
-
-It searches your own MySQL, PostgreSQL or SQLite database out of the box. Meilisearch, Typesense, Elasticsearch, Algolia and TNTSearch are one setting away, with no change to your code.
-
-## Installation
-
-```bash
-composer require doppar/compass
-```
-
-Register the launcher in `runtime/config/app.php`:
-
-```php
-"launchers" => [
-    // ...
-    \Doppar\Compass\CompassLauncher::class,
-],
-```
+Compass is a driver-based system. By default it searches your own MySQL, PostgreSQL or SQLite database, so there is no extra server to run. Meilisearch, Typesense, Elasticsearch, Algolia and TNTSearch are available by changing one setting, without changing your search code. It also supports background index updates through the Doppar queue, custom drivers, and an in-memory driver for tests.
 
 ## Documentation
 
