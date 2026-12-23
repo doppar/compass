@@ -41,7 +41,12 @@ class DatabasePostgresTest extends TestCase
         $sql = (new \ReflectionMethod($grammar, 'compileFullTextIndex'))->invoke($grammar, 'articles', 'mine', ['title', 'body']);
         $this->pdo->exec($sql);
 
-        $this->assertStringContainsString('Bitmap Index Scan on mine', $this->explain());
+        $this->assertStringContainsString("Bitmap Index Scan on {$this->indexUsedAfterAMigration()}", $this->explain());
+    }
+
+    protected function indexUsedAfterAMigration(): string
+    {
+        return 'mine';
     }
 
     public function testSearchesUseThePreparedIndex(): void
@@ -83,8 +88,7 @@ class DatabasePostgresTest extends TestCase
         $this->compass->prepare(Article::class);
         $first = $this->textTables();
 
-        \Phaseolies\Config\Config::set('compass.drivers.database', ['language' => 'simple']);
-        $this->compass->extend('database', fn(array $config) => new \Doppar\Compass\Drivers\DatabaseDriver($config));
+        $this->compass->extend('database', fn() => new \Doppar\Compass\Drivers\DatabaseDriver(['language' => 'simple']));
         Article::create(['title' => 'Running']);
         $this->assertSame(1, Article::locate('running')->count());
 

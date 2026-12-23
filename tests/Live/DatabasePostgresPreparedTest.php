@@ -16,8 +16,8 @@ class DatabasePostgresPreparedTest extends DatabasePostgresTest
         $this->compass->prepare(Article::class);
     }
 
-    public function testSearchesUseTheIndexThatAMigrationCreates(): void
+    protected function indexUsedAfterAMigration(): string
     {
-        $this->markTestSkipped('A prepared index is preferred.');
+        return 'compass_text_articles_';
     }
 }
