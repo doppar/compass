@@ -3,13 +3,39 @@
 namespace Doppar\Compass\Tests\Feature;
 
 use Doppar\Compass\Drivers\MemoryDriver;
+use Doppar\Compass\Indexing\SearchIndex;
 use Doppar\Compass\Tests\Support\Models\Article;
 use Doppar\Compass\Tests\Support\Models\Note;
 use Doppar\Compass\Tests\TestCase;
+use Phaseolies\Config\Config;
 use Phaseolies\Database\Database;
 
 class SyncTest extends TestCase
 {
+    public function testFlushWaitsForTheEngineToFinish(): void
+    {
+        $driver = new class extends MemoryDriver {
+            /** @var list<string> */
+            public array $calls = [];
+
+            public function flush(SearchIndex $index): void
+            {
+                $this->calls[] = 'flush';
+            }
+
+            public function settle(SearchIndex $index): void
+            {
+                $this->calls[] = 'settle';
+            }
+        };
+
+        $this->compass->extend('spy', fn() => $driver);
+        Config::set('compass.driver', 'spy');
+        $this->compass->flush(Article::class);
+
+        $this->assertSame(['flush', 'settle'], $driver->calls);
+    }
+
     public function testCreatedRecordsAreIndexedWithTheirDatabaseDefaults(): void
     {
         $article = Article::create(['title' => 'Doppar', 'body' => 'A framework', 'secret' => 'hidden']);

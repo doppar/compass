@@ -153,7 +153,10 @@ class CompassManager
      */
     public function flush(string $model): void
     {
-        $this->driver()->flush(SearchIndex::for($model));
+        $index = SearchIndex::for($model);
+
+        $this->driver()->flush($index);
+        $this->driver()->settle($index);
     }
 
     /**
