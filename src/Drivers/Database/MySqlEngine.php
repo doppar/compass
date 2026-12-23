@@ -97,8 +97,6 @@ class MySqlEngine extends TextEngine
     /**
      * Order a matched query by relevance.
      *
-     * Field weights need one index per field; without them every field counts the same.
-     *
      * @param Builder $query
      * @param SearchIndex $index
      * @param string $term
@@ -154,9 +152,6 @@ class MySqlEngine extends TextEngine
 
     /**
      * Build a boolean mode expression in which the last word matches as a prefix.
-     *
-     * Words that InnoDB never indexes are dropped, because requiring one of
-     * them would make every search empty.
      *
      * @param string $term
      * @param bool $required

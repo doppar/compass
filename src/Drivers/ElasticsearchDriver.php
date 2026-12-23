@@ -89,8 +89,6 @@ class ElasticsearchDriver extends HttpDriver
     /**
      * Remove every document of the index.
      *
-     * The index is dropped, so its next version takes the model's current fields.
-     *
      * @param SearchIndex $index
      * @return void
      */
@@ -159,9 +157,6 @@ class ElasticsearchDriver extends HttpDriver
 
     /**
      * Build the bool query of a search.
-     *
-     * Each word is a clause of its own, so the words of a term may be spread
-     * over several fields.
      *
      * @param SearchIndex $index
      * @param SearchRequest $request

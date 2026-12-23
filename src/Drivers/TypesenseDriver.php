@@ -88,8 +88,6 @@ class TypesenseDriver extends HttpDriver
     /**
      * Remove every document of the index.
      *
-     * The collection is dropped, so its next version takes the model's current schema.
-     *
      * @param SearchIndex $index
      * @return void
      */
@@ -143,9 +141,6 @@ class TypesenseDriver extends HttpDriver
 
     /**
      * Fetch one page of hits.
-     *
-     * The multi search endpoint is used because it takes its parameters in the
-     * body, where a long filter does not reach the URL limit.
      *
      * @param SearchIndex $index
      * @param SearchRequest $request

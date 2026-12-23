@@ -81,9 +81,6 @@ class PostgresEngine extends TextEngine
     /**
      * Get the searchable columns in the order the model declares them.
      *
-     * The order is part of the indexed expression, so a migration's
-     * fullText(['title', 'body']) is used when the model declares title first.
-     *
      * @param SearchIndex $index
      * @return list<string>
      */
@@ -133,9 +130,6 @@ class PostgresEngine extends TextEngine
 
     /**
      * Build a tsquery in which the last word matches as a prefix.
-     *
-     * Each word is passed as a quoted lexeme, so PostgreSQL splits it with the
-     * same parser that built the index.
      *
      * @param string $term
      * @return string

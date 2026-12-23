@@ -7,10 +7,6 @@ use Doppar\Compass\Indexing\SearchIndex;
 use Doppar\Compass\Search\Terms;
 use Phaseolies\Database\Entity\Builder;
 
-/**
- * Searches an FTS5 table that triggers keep in step with the model's table, so
- * bulk queries and raw SQL are covered as well.
- */
 class SqliteEngine extends TextEngine
 {
     /**

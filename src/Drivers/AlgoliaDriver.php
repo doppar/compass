@@ -23,9 +23,6 @@ class AlgoliaDriver extends HttpDriver
     /**
      * Create the index if it is missing and apply its settings.
      *
-     * Algolia can only sort through replicas, so each sortable field gets one
-     * replica per direction.
-     *
      * @param SearchIndex $index
      * @return void
      */

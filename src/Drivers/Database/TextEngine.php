@@ -9,9 +9,6 @@ use Doppar\Compass\Indexing\SearchIndex;
 use Doppar\Compass\Search\Filter;
 use Phaseolies\Database\Entity\Builder;
 
-/**
- * Full-text search of one database system.
- */
 abstract class TextEngine
 {
     /**
@@ -79,6 +76,7 @@ abstract class TextEngine
     public function filter(Builder $query, SearchIndex $index, Filter $filter): void
     {
         $column = $this->column($index, $filter->field->name);
+
         $values = array_map(
             fn(mixed $value): mixed => $this->bindable($filter, $value),
             is_array($filter->value) ? $filter->value : [$filter->value]

@@ -15,10 +15,6 @@ use TeamTNT\TNTSearch\Stemmer\PorterStemmer;
 use TeamTNT\TNTSearch\Stemmer\StemmerInterface;
 use TeamTNT\TNTSearch\TNTSearch;
 
-/**
- * Keeps an index file per model on the local disk. The file holds words only,
- * so filters and sorting run on the model's table.
- */
 class TntDriver implements SearchDriver
 {
     /**
@@ -345,6 +341,7 @@ class TntDriver implements SearchDriver
     protected function tnt(): TNTSearch
     {
         $tnt = new TNTSearch();
+
         $tnt->loadConfig([
             'storage' => $this->storage(),
             'driver' => 'sqlite',

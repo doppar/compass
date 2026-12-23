@@ -26,9 +26,6 @@ class AxiosTransport implements HttpTransport
     /**
      * Send a request and return the response whatever its status is.
      *
-     * The client is cloned because it keeps its headers, and so the API key,
-     * between requests. The static Axios proxy would share them app-wide.
-     *
      * @param string $method
      * @param string $url
      * @param array<string, string> $headers

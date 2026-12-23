@@ -23,6 +23,7 @@ class CompassLauncher extends ServiceLauncher implements GhostableLauncher
         $this->app->singleton(CompassManager::class, fn(): CompassManager => new CompassManager(
             $this->app->has(SignalBusInterface::class) ? app(SignalBusInterface::class) : null
         ));
+
         $this->app->alias(CompassManager::class, 'compass');
     }
 
@@ -51,9 +52,6 @@ class CompassLauncher extends ServiceLauncher implements GhostableLauncher
      */
     public function ghosts(): array
     {
-        return [
-            'compass',
-            CompassManager::class,
-        ];
+        return ['compass',  CompassManager::class];
     }
 }

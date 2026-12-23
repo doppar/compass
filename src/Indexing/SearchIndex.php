@@ -7,9 +7,6 @@ use Doppar\Compass\Concerns\Searchable;
 use Doppar\Compass\Exceptions\CompassException;
 use Phaseolies\Database\Entity\Model;
 
-/**
- * Describes how one model is indexed: its index name, key and fields.
- */
 final class SearchIndex
 {
     /**

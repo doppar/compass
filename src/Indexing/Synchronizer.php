@@ -16,9 +16,6 @@ class Synchronizer
     /**
      * Make the index match the database for the given keys.
      *
-     * Records are read again rather than taken from the caller, so the index
-     * also gets column defaults and never keeps a row that no longer exists.
-     *
      * @param class-string<Model> $class
      * @param string|null $connection
      * @param list<string> $keys

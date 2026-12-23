@@ -8,9 +8,6 @@ use Doppar\Compass\Indexing\SearchIndex;
 use Doppar\Compass\Search\SearchRequest;
 use Doppar\Compass\Search\SearchResult;
 
-/**
- * Searches the model's own table with the database's full-text index.
- */
 class DatabaseDriver implements SearchDriver
 {
     /**

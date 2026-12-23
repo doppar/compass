@@ -8,9 +8,6 @@ use Doppar\Compass\Search\Locator;
 use Phaseolies\Database\Entity\Attributes\Hook;
 use Phaseolies\Database\Entity\Builder;
 
-/**
- * Makes a model searchable and keeps its #[Indexed] fields in the search index.
- */
 trait Searchable
 {
     /**
@@ -105,9 +102,6 @@ trait Searchable
 
     /**
      * Determine if the pending changes can alter the search document.
-     *
-     * A model that customizes its document may depend on any column, so it is
-     * always treated as affected.
      *
      * @return bool
      */

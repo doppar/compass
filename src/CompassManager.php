@@ -81,6 +81,7 @@ class CompassManager
     public function extend(string $name, callable $creator): static
     {
         $this->creators[$name] = $creator;
+
         unset($this->drivers[$name]);
 
         return $this;

@@ -143,8 +143,6 @@ class MemoryDriver implements SearchDriver
     /**
      * Score a document, or return null when a word is missing.
      *
-     * The last word also matches the start of a longer word.
-     *
      * @param array<string, mixed> $document
      * @param list<Field> $fields
      * @param list<string> $words
