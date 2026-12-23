@@ -1,0 +1,57 @@
+{
+    "name": "doppar/compass",
+    "description": "Full-text search for Doppar models with database, Meilisearch, Typesense, Elasticsearch, Algolia and TNTSearch drivers.",
+    "type": "library",
+    "license": "MIT",
+    "support": {
+        "issues": "https://github.com/doppar/compass/issues",
+        "source": "https://github.com/doppar/compass"
+    },
+    "authors": [
+        {
+            "name": "Mahedi Hasan",
+            "email": "mahedy150101@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.5",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "doppar/axios": "4.*"
+    },
+    "require-dev": {
+        "doppar/framework": "4.*",
+        "doppar/queue": "4.*",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^13.3",
+        "teamtnt/tntsearch": "^5.4"
+    },
+    "suggest": {
+        "doppar/queue": "Required to update search indexes in the background.",
+        "teamtnt/tntsearch": "Required to use the \"tnt\" driver (^5.4)."
+    },
+    "autoload": {
+        "psr-4": {
+            "Doppar\\Compass\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Doppar\\Compass\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-master": "4.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "scripts": {
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "test": "vendor/bin/phpunit"
+    }
+}

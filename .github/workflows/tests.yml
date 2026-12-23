@@ -1,0 +1,109 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - master
+      - '*.x'
+  pull_request:
+  schedule:
+    - cron: '0 0 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5', '8.6']
+
+    name: PHP ${{ matrix.php }}
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: compass
+          MYSQL_DATABASE: compass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pcompass"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: compass
+          POSTGRES_DB: compass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      meilisearch:
+        image: getmeili/meilisearch:v1.15
+        env:
+          MEILI_MASTER_KEY: compass-testing-key
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700:7700
+      typesense:
+        image: typesense/typesense:28.0
+        env:
+          TYPESENSE_API_KEY: compass
+          TYPESENSE_DATA_DIR: /tmp
+        ports:
+          - 8108:8108
+      elasticsearch:
+        image: elasticsearch:8.18.0
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: 'false'
+          ES_JAVA_OPTS: -Xms512m -Xmx512m
+        ports:
+          - 9200:9200
+
+    env:
+      # A server that is not set here has its tests skipped, which fails the run.
+      COMPASS_TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=compass
+      COMPASS_TEST_MYSQL_PASSWORD: compass
+      COMPASS_TEST_PGSQL_DSN: pgsql:host=127.0.0.1;port=5432;dbname=compass
+      COMPASS_TEST_PGSQL_PASSWORD: compass
+      COMPASS_TEST_MEILISEARCH_HOST: http://127.0.0.1:7700
+      COMPASS_TEST_MEILISEARCH_KEY: compass-testing-key
+      COMPASS_TEST_TYPESENSE_HOST: http://127.0.0.1:8108
+      COMPASS_TEST_TYPESENSE_KEY: compass
+      COMPASS_TEST_ELASTICSEARCH_HOST: http://127.0.0.1:9200
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, curl, libxml, mbstring, pdo_mysql, pdo_pgsql, pdo_sqlite
+          ini-values: error_reporting=E_ALL
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Wait for the search servers
+        run: |
+          for url in :7700/health :8108/health :9200/_cluster/health; do
+            curl --silent --fail --output /dev/null --retry 60 --retry-delay 2 --retry-all-errors "http://127.0.0.1$url"
+          done
+
+      - name: Execute tests
+        run: vendor/bin/phpunit --display-deprecations --fail-on-deprecation --fail-on-skipped

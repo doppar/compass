@@ -1,0 +1,11 @@
+parameters:
+    level: 8
+    paths:
+        - src
+    tmpDir: .phpstan.cache
+    ignoreErrors:
+        -
+            identifier: method.notFound
+            message: '#^Call to an undefined method Phaseolies\\Database\\Entity\\Model::(searchIndexName|toSearchDocument|searchIndexQuery|shouldBeSearchable)\(\)\.$#'
+        -
+            identifier: trait.unused
