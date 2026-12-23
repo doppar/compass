@@ -72,6 +72,17 @@ class AlgoliaDriverTest extends TestCase
         $this->assertSame([5000, 100], [$page['total'], $page['last_page']]);
     }
 
+    public function testRepeatedSearchesAreNeverIdentical(): void
+    {
+        $http = new FakeTransport(fn() => ['nbHits' => 1, 'hits' => []]);
+        $this->compass->extend('memory', fn() => $this->driver($http));
+
+        Article::locate('doppar')->count();
+        Article::locate('doppar')->count();
+
+        $this->assertNotSame($http->sent[0]['body'], $http->sent[1]['body']);
+    }
+
     public function testAnotherHostIsTriedWhenOneIsDown(): void
     {
         $http = new FakeTransport(fn($method, $url) => match (true) {

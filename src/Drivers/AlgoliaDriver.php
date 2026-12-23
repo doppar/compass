@@ -157,11 +157,13 @@ class AlgoliaDriver extends HttpDriver
         $window = $this->window();
         $offset = min($request->offset, $window);
 
+        // Algolia repeats its answer to an identical query for about two minutes,
+        // even after the index changed. An unused field name makes each one unique.
         $payload = [
             'query' => $request->term,
             'offset' => $offset,
             'length' => min($request->limit, 1000, $window - $offset),
-            'attributesToRetrieve' => ['objectID'],
+            'attributesToRetrieve' => ['objectID', 'compass_' . bin2hex(random_bytes(6))],
             'attributesToHighlight' => [],
             'attributesToSnippet' => [],
         ];
