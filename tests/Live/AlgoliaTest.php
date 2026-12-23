@@ -73,6 +73,7 @@ class AlgoliaTest extends TestCase
         return ['algolia' => [
             'id' => getenv('COMPASS_TEST_ALGOLIA_ID'),
             'key' => getenv('COMPASS_TEST_ALGOLIA_KEY'),
+            'window' => 2000,
             'timeout' => 30,
         ]];
     }

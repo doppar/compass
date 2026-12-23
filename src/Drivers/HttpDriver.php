@@ -12,6 +12,8 @@ use Doppar\Compass\Indexing\SearchIndex;
 
 abstract class HttpDriver implements SearchDriver
 {
+    protected const MAX_REQUEST = 8_000_000;
+
     /**
      * @var HttpTransport
      */
@@ -101,6 +103,36 @@ abstract class HttpDriver implements SearchDriver
         }
 
         throw $this->failure($response);
+    }
+
+    /**
+     * Split documents into requests that a search engine accepts.
+     *
+     * @param array<int|string, array<string, mixed>> $documents
+     * @return iterable<array<int|string, array<string, mixed>>>
+     */
+    protected function batches(array $documents): iterable
+    {
+        $batch = [];
+        $size = 0;
+
+        foreach ($documents as $key => $document) {
+            $length = strlen($this->encode($document));
+
+            if ($batch !== [] && $size + $length > self::MAX_REQUEST) {
+                yield $batch;
+
+                $batch = [];
+                $size = 0;
+            }
+
+            $batch[$key] = $document;
+            $size += $length;
+        }
+
+        if ($batch !== []) {
+            yield $batch;
+        }
     }
 
     /**

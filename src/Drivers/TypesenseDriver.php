@@ -54,19 +54,24 @@ class TypesenseDriver extends HttpDriver
     {
         $this->ensure($index);
 
-        $lines = [];
+        foreach ($this->batches($documents) as $batch) {
+            $lines = [];
 
-        foreach ($documents as $key => $document) {
-            $lines[] = $this->encode(['id' => (string) $key] + $document);
-        }
+            foreach ($batch as $key => $document) {
+                $lines[] = $this->encode(['id' => (string) $key] + $document);
+            }
 
-        $response = $this->call('POST', $this->path($index) . '/documents/import?action=upsert', implode("\n", $lines));
+            $response = $this->call('POST', $this->path($index) . '/documents/import?action=upsert', implode("\n", $lines));
 
-        foreach (explode("\n", trim($response->body)) as $line) {
-            $result = json_decode($line, true);
+            foreach (explode("\n", trim($response->body)) as $line) {
+                $result = json_decode($line, true);
 
-            if (is_array($result) && ($result['success'] ?? null) === false) {
-                throw new DriverException('Typesense rejected a document: ' . ($result['error'] ?? 'unknown error'));
+                if (is_array($result) && ($result['success'] ?? null) === false) {
+                    throw new DriverException(
+                        'Typesense rejected a document: ' . ($result['error'] ?? 'unknown error'),
+                        (int) ($result['code'] ?? 400)
+                    );
+                }
             }
         }
     }
@@ -80,8 +85,10 @@ class TypesenseDriver extends HttpDriver
      */
     public function delete(SearchIndex $index, array $keys): void
     {
-        foreach ($keys as $key) {
-            $this->call('DELETE', $this->path($index) . '/documents/' . rawurlencode($key), null, [404]);
+        foreach (array_chunk($keys, 100) as $chunk) {
+            $filter = 'id:=[' . implode(',', array_map($this->literal(...), $chunk)) . ']';
+
+            $this->call('DELETE', $this->path($index) . '/documents?filter_by=' . rawurlencode($filter), null, [404]);
         }
     }
 
@@ -163,6 +170,8 @@ class TypesenseDriver extends HttpDriver
             )),
             'include_fields' => 'id',
             'drop_tokens_threshold' => 0,
+            // Typesense tries only 4 words per prefix by default, which hides matches.
+            'max_candidates' => 1000,
             'offset' => $offset,
             'limit' => $limit,
         ];

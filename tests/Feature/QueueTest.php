@@ -53,6 +53,13 @@ class QueueTest extends TestCase
         $this->assertSame([0, 1], [Article::locate('first')->count(), Article::locate('second')->count()]);
     }
 
+    public function testManyRecordsAreSplitIntoSeveralJobs(): void
+    {
+        $this->compass->syncKeys(Article::class, range(1, 1200));
+
+        $this->assertSame(3, $this->queue->size('search'));
+    }
+
     private function work(): void
     {
         while ($job = $this->queue->pop('search')) {

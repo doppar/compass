@@ -78,7 +78,7 @@ class ElasticsearchDriverTest extends TestCase
         $sent = $http->json(0);
         $this->assertCount(2, $sent['query']['bool']['must']);
         $this->assertSame(['title^5', 'body^1'], $sent['query']['bool']['must'][0]['multi_match']['fields']);
-        $this->assertSame('phrase_prefix', $sent['query']['bool']['must'][1]['bool']['should'][1]['multi_match']['type']);
+        $this->assertSame('bool_prefix', $sent['query']['bool']['must'][1]['bool']['should'][1]['multi_match']['type']);
         $this->assertSame([['term' => ['status' => 'published']], ['range' => ['views' => ['gt' => 5]]]], $sent['query']['bool']['filter']);
         $this->assertSame([['terms' => ['status' => ['a']]]], $sent['query']['bool']['must_not']);
         $this->assertSame([['views' => ['order' => 'desc']]], $sent['sort']);
@@ -88,6 +88,18 @@ class ElasticsearchDriverTest extends TestCase
         $this->assertSame([20000, 1000], [$page['total'], $page['last_page']]);
         $this->assertSame([10000, 0], [$http->json(1)['from'], $http->json(1)['size']]);
         $this->assertStringContainsString('"match_all":{}', $http->sent[1]['body']);
+    }
+
+    public function testLargeDocumentsAreSentInSeveralRequests(): void
+    {
+        $http = new FakeTransport(fn() => []);
+        $documents = array_fill(1, 5, ['title' => str_repeat('a', 3_000_000)]);
+
+        $this->driver($http)->update(SearchIndex::for(Article::class), $documents);
+
+        $sizes = array_map('strlen', array_filter(array_column($http->sent, 'body')));
+        $this->assertCount(3, $sizes);
+        $this->assertLessThan(8_100_000, max($sizes));
     }
 
     private function driver(FakeTransport $http): ElasticsearchDriver

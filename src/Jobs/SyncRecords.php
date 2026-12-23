@@ -13,7 +13,7 @@ class SyncRecords extends Job
      *
      * @var int
      */
-    public $tries = 3;
+    public $tries = 6;
 
     /**
      * The number of seconds to wait before retrying the job.
@@ -21,6 +21,13 @@ class SyncRecords extends Job
      * @var int
      */
     public $retryAfter = 10;
+
+    /**
+     * The number of seconds to wait before each retry.
+     *
+     * @var int|array<int, int>|null
+     */
+    public $backoff = [10, 60, 300, 900, 3600];
 
     /**
      * @param class-string<Model> $model

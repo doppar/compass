@@ -61,14 +61,16 @@ class ElasticsearchDriver extends HttpDriver
      */
     public function update(SearchIndex $index, array $documents): void
     {
-        $lines = [];
+        foreach ($this->batches($documents) as $batch) {
+            $lines = [];
 
-        foreach ($documents as $key => $document) {
-            $lines[] = $this->encode(['index' => ['_id' => (string) $key]]);
-            $lines[] = $this->encode((object) $document);
+            foreach ($batch as $key => $document) {
+                $lines[] = $this->encode(['index' => ['_id' => (string) $key]]);
+                $lines[] = $this->encode((object) $document);
+            }
+
+            $this->bulk($index, $lines);
         }
-
-        $this->bulk($index, $lines);
     }
 
     /**
@@ -182,7 +184,7 @@ class ElasticsearchDriver extends HttpDriver
             if ($position === $last) {
                 $clause = ['bool' => ['should' => [
                     $clause,
-                    ['multi_match' => ['query' => $word, 'fields' => $fields, 'type' => 'phrase_prefix']],
+                    ['multi_match' => ['query' => $word, 'fields' => $fields, 'type' => 'bool_prefix', 'operator' => 'and']],
                 ], 'minimum_should_match' => 1]];
             }
 
